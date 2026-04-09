@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Toll Finder | India's #1 Route Calculator</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <header class="header">
+            <h1>Smart Toll Finder</h1>
+            <p>Plan your journey across India with accurate toll estimates and optimal route suggestions.</p>
+        </header>
+
+        <form method="POST" id="tollForm">
+            <div class="selection-grid">
+                <!-- Departure -->
+                <div class="selection-group">
+                    <h3><i data-lucide="map-pin"></i> Departure</h3>
+                    <div class="form-field">
+                        <label>Starting State</label>
+                        <div class="select-box">
+                            <i data-lucide="globe"></i>
+                            <select name="start_state" id="start_state" onchange="updateDistricts('start')">
+                                {% for state in states %}
+                                <option value="{{ state }}" {% if selected.start_state == state %}selected{% endif %}>{{ state }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label>Select District</label>
+                        <div class="select-box">
+                            <i data-lucide="locate"></i>
+                            <select name="start_district" id="start_district">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Destination -->
+                <div class="selection-group">
+                    <h3><i data-lucide="navigation"></i> Destination</h3>
+                    <div class="form-field">
+                        <label>Target State</label>
+                        <div class="select-box">
+                            <i data-lucide="globe"></i>
+                            <select name="end_state" id="end_state" onchange="updateDistricts('end')">
+                                {% for state in states %}
+                                <option value="{{ state }}" {% if selected.end_state == state %}selected{% endif %}>{{ state }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <label>Select District</label>
+                        <div class="select-box">
+                            <i data-lucide="flag"></i>
+                            <select name="end_district" id="end_district">
+                                <!-- Populated by JS -->
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vehicle Type -->
+            <div class="vehicle-selector">
+                <label>Vehicle Category</label>
+                <div class="vehicle-options">
+                    {% for v_name, v_data in vehicles.items() %}
+                    <label class="vehicle-option">
+                        <input type="radio" name="vehicle" value="{{ v_name }}" {% if selected.vehicle == v_name %}checked{% endif %}>
+                        <div class="vehicle-box">
+                            <i data-lucide="{{ v_data.icon }}"></i>
+                            <span>{{ v_name }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <button type="submit" class="btn-calculate">
+                <i data-lucide="zap"></i>
+                Calculate Toll Charges
+            </button>
+        </form>
+
+        {% if result %}
+        <div class="results-container">
+            {% for r in result %}
+                {% if r.route == "No standard routes found in database" %}
+                <div class="no-route">
+                    <i data-lucide="database"></i>
+                    <p>No direct routes found between these locations in our database.</p>
+                </div>
+                {% else %}
+                <div class="route-card {% if r.best %}best{% endif %}">
+                    <div class="route-header">
+                        <div class="route-main-info">
+                            {% if r.best %}<span class="best-badge">Optimal Choice</span>{% endif %}
+                            <h4>{{ r.route }}</h4>
+                        </div>
+                        <div class="price-tag">
+                            <div class="amount">₹{{ r.toll }}</div>
+                            <div class="label">Total Charge</div>
+                        </div>
+                    </div>
+                    <div class="route-details">
+                        <div class="detail-item">
+                            <i data-lucide="milestone"></i>
+                            <span class="val">{{ r.distance }}</span>
+                            <span class="lbl">Distance</span>
+                        </div>
+                        <div class="detail-item">
+                            <i data-lucide="shield-check"></i>
+                            <span class="val">{{ r.booths }}</span>
+                            <span class="lbl">Toll Plazas</span>
+                        </div>
+                        <div class="detail-item">
+                            <i data-lucide="credit-card"></i>
+                            <span class="val">FASTag</span>
+                            <span class="lbl">Payment</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Data from Flask
+    const stateDistricts = {{ state_districts | tojson | safe }};
+    const initialSelected = {{ selected | tojson | safe }};
+
+    function updateDistricts(type) {
+        const stateSelect = document.getElementById(type + '_state');
+        const districtSelect = document.getElementById(type + '_district');
+        const selectedState = stateSelect.value;
+        const districts = stateDistricts[selectedState] || [];
+
+        // Clear current options
+        districtSelect.innerHTML = '';
+
+        // Add new options
+        districts.forEach(dist => {
+            const opt = document.createElement('option');
+            opt.value = opt.textContent = dist;
+            if (initialSelected[type + '_district'] === dist) {
+                opt.selected = true;
+            }
+            districtSelect.appendChild(opt);
+        });
+    }
+
+    // Initialize dropdowns on load
+    window.onload = function() {
+        updateDistricts('start');
+        updateDistricts('end');
+        lucide.createIcons();
+    };
+</script>
+
+</body>
+</html>
